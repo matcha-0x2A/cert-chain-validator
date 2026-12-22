@@ -1,0 +1,6 @@
+cryptography==44.0.1
+pycryptodome==3.10.1
+ecdsa==0.17.0
+ec==0.2.5
+requests==2.32.3
+pyOpenSSL==25.0.0

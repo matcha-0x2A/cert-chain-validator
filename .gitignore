@@ -1,0 +1,5 @@
+venv/
+merge-file.sh
+sources.txt
+crl_cache/
+.vscode/

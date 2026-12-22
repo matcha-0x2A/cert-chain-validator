@@ -1,0 +1,51 @@
+image: alpine:3.18
+
+stages:
+  - build
+  - release
+
+variables:
+  VERSION_FILE: "version.txt"
+
+before_script:
+  - apk add --no-cache pandoc zip texlive-luatex
+
+build_job:
+  stage: build
+  script:
+    - "VERSION=$(cat $VERSION_FILE)"
+    - "echo \"Version actuelle : $VERSION\""
+    - "if [ -f \"last_version.txt\" ]; then LAST_VERSION=$(cat last_version.txt); else LAST_VERSION=\"0.0\"; fi"
+    - "echo \"Dernière version : $LAST_VERSION\""
+    - "HIGHER_VERSION=$(echo -e \"$LAST_VERSION\n$VERSION\" | sort -V | tail -n1)"
+    - "if [ \"$HIGHER_VERSION\" == \"$LAST_VERSION\" ] && [ \"$VERSION\" != \"$LAST_VERSION\" ]; then echo \"Aucune augmentation de version détectée ($VERSION <= $LAST_VERSION). Pas de nouveaux artefacts.\" && exit 0; fi"
+    - "pandoc Rapport.md -o Rapport.pdf --pdf-engine=lualatex"
+    - "pandoc Readme.md -o Readme.pdf --pdf-engine=lualatex"
+    - "zip -r \"archive-$VERSION.zip\" ."
+    - "echo \"$VERSION\" > last_version.txt"
+  artifacts:
+    paths:
+      - "Rapport.pdf"
+      - "Readme.pdf"
+      - "archive-*.zip"
+    expire_in: 1 month
+
+release_job:
+  stage: release
+  image: registry.gitlab.com/gitlab-org/release-cli:latest
+  needs:
+    - job: build_job
+      artifacts: true
+  script:
+    - "VERSION=$(cat $VERSION_FILE)"
+    - "echo \"Création de la release pour la version $VERSION\""
+    # Utilisation de guillemets doubles pour l'expansion des variables
+    - "release-cli create --name \"Release v$VERSION\" --tag-name \"v$VERSION\" --description \"Release générée automatiquement pour la version $VERSION\" --assets-link \"{\\\"name\\\":\\\"Rapport.pdf\\\",\\\"url\\\":\\\"$CI_API_V4_URL/projects/$CI_PROJECT_ID/jobs/artifacts/main/raw/Rapport.pdf?job=build_job\\\"}\" --assets-link \"{\\\"name\\\":\\\"Readme.pdf\\\",\\\"url\\\":\\\"$CI_API_V4_URL/projects/$CI_PROJECT_ID/jobs/artifacts/main/raw/Readme.pdf?job=build_job\\\"}\" --assets-link \"{\\\"name\\\":\\\"archive-$VERSION.zip\\\",\\\"url\\\":\\\"$CI_API_V4_URL/projects/$CI_PROJECT_ID/jobs/artifacts/main/raw/archive-$VERSION.zip?job=build_job\\\"}\""
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
+      changes:
+        - "version.txt"
+
+cache:
+  paths:
+    - "last_version.txt"

@@ -1,0 +1,19 @@
+[req]
+distinguished_name = req_distinguished_name
+x509_extensions = v3_ca
+prompt = no
+
+[req_distinguished_name]
+C = FR
+ST = Giens
+L = Hyères
+O = Home Giens
+OU = Sécurité
+CN = Mon autorité racine
+emailAddress = mat@HomeGiens.local
+
+[v3_ca]
+subjectKeyIdentifier = hash
+authorityKeyIdentifier = keyid:always,issuer
+basicConstraints = critical,CA:true
+keyUsage = critical,keyCertSign
